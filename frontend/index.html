@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PCB Defect Detector</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg:        #050810;
+      --surface:   #0d1117;
+      --surface2:  #161b27;
+      --border:    #1e2d40;
+      --border2:   #243447;
+      --accent:    #00d4ff;
+      --accent2:   #7c3aed;
+      --accent3:   #06ffa5;
+      --text:      #e6edf3;
+      --muted:     #8b949e;
+      --danger:    #ff4757;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Animated grid background ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Glow orbs ── */
+    .orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(120px);
+      pointer-events: none;
+      z-index: 0;
+    }
+    .orb-1 { width: 600px; height: 600px; background: rgba(0,212,255,0.06); top: -200px; left: -200px; }
+    .orb-2 { width: 500px; height: 500px; background: rgba(124,58,237,0.07); bottom: -150px; right: -150px; }
+    .orb-3 { width: 300px; height: 300px; background: rgba(6,255,165,0.04); top: 50%; left: 50%; transform: translate(-50%,-50%); }
+
+    /* ── Layout ── */
+    .wrapper {
+      position: relative;
+      z-index: 1;
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 3rem 1.5rem 4rem;
+    }
+
+    /* ── Header ── */
+    header { text-align: center; margin-bottom: 3rem; }
+
+    .logo-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+
+    .logo-icon {
+      width: 44px; height: 44px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.3rem;
+      box-shadow: 0 0 24px rgba(0,212,255,0.35);
+    }
+
+    h1 {
+      font-size: 2.4rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      background: linear-gradient(135deg, #fff 30%, var(--accent) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .tagline {
+      color: var(--muted);
+      font-size: 0.95rem;
+      font-weight: 400;
+      margin-top: 0.4rem;
+      letter-spacing: 0.01em;
+    }
+
+    .pill-row {
+      display: flex;
+      justify-content: center;
+      gap: 0.5rem;
+      margin-top: 1.2rem;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      padding: 0.25rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      border: 1px solid;
+    }
+    .pill-cyan  { color: var(--accent);  border-color: rgba(0,212,255,0.3);  background: rgba(0,212,255,0.07); }
+    .pill-purple{ color: #a78bfa;        border-color: rgba(124,58,237,0.3); background: rgba(124,58,237,0.07); }
+    .pill-green { color: var(--accent3); border-color: rgba(6,255,165,0.3);  background: rgba(6,255,165,0.07); }
+
+    .performance-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      margin-top: 1.2rem;
+      padding: 0.55rem 0.9rem;
+      border: 1px solid var(--border2);
+      border-radius: 8px;
+      color: var(--accent);
+      background: var(--surface);
+      font-size: 0.82rem;
+      font-weight: 600;
+      text-decoration: none;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .performance-link:hover {
+      border-color: var(--accent);
+      background: rgba(0,212,255,0.06);
+    }
+
+    /* ── Main card ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.03), 0 32px 64px rgba(0,0,0,0.5);
+    }
+
+    /* ── Tabs ── */
+    .tabs {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface2);
+    }
+
+    .tab {
+      flex: 1;
+      padding: 1rem;
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-family: 'Inter', sans-serif;
+      font-size: 0.88rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      transition: color 0.2s;
+      position: relative;
+    }
+
+    .tab::after {
+      content: '';
+      position: absolute;
+      bottom: -1px; left: 20%; right: 20%;
+      height: 2px;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      border-radius: 2px;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+
+    .tab.active { color: var(--text); }
+    .tab.active::after { opacity: 1; }
+    .tab:hover:not(.active) { color: #c9d1d9; }
+
+    .tab-icon { font-size: 1rem; }
+
+    /* ── Panels ── */
+    .panel { display: none; padding: 1.75rem; }
+    .panel.active { display: block; }
+
+    /* ── Drop zone ── */
+    .drop-zone {
+      border: 1.5px dashed var(--border2);
+      border-radius: 14px;
+      padding: 3rem 2rem;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.25s;
+      background: rgba(255,255,255,0.01);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .drop-zone::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse at center, rgba(0,212,255,0.04) 0%, transparent 70%);
+      opacity: 0;
+      transition: opacity 0.25s;
+    }
+
+    .drop-zone:hover, .drop-zone.drag {
+      border-color: var(--accent);
+      background: rgba(0,212,255,0.03);
+    }
+    .drop-zone:hover::before, .drop-zone.drag::before { opacity: 1; }
+
+    .drop-zone input { display: none; }
+
+    .dz-icon {
+      font-size: 2.5rem;
+      margin-bottom: 0.75rem;
+      display: block;
+      filter: drop-shadow(0 0 12px rgba(0,212,255,0.4));
+    }
+
+    .dz-title {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 0.3rem;
+    }
+
+    .dz-sub {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .dz-sub b { color: var(--accent); font-weight: 600; }
+
+    .dz-formats {
+      margin-top: 1rem;
+      display: flex;
+      justify-content: center;
+      gap: 0.4rem;
+    }
+
+    .fmt-tag {
+      padding: 0.15rem 0.5rem;
+      border-radius: 4px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      font-family: 'JetBrains Mono', monospace;
+      background: var(--surface2);
+      border: 1px solid var(--border2);
+      color: var(--muted);
+    }
+
+    /* ── URL input ── */
+    .url-wrap { position: relative; }
+
+    .url-icon {
+      position: absolute;
+      left: 1rem; top: 50%;
+      transform: translateY(-50%);
+      font-size: 1rem;
+      pointer-events: none;
+    }
+
+    .url-input {
+      width: 100%;
+      padding: 0.85rem 1rem 0.85rem 2.75rem;
+      background: var(--surface2);
+      border: 1px solid var(--border2);
+      border-radius: 12px;
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .url-input::placeholder { color: #3d4f63; }
+
+    .url-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(0,212,255,0.1);
+    }
+
+    .url-btn {
+      margin-top: 0.75rem;
+      width: 100%;
+      padding: 0.85rem;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border: none;
+      border-radius: 12px;
+      color: #fff;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.15s, box-shadow 0.2s;
+      box-shadow: 0 4px 20px rgba(0,212,255,0.25);
+      letter-spacing: 0.02em;
+    }
+
+    .url-btn:hover { opacity: 0.9; transform: translateY(-1px); box-shadow: 0 6px 28px rgba(0,212,255,0.35); }
+    .url-btn:active { transform: translateY(0); }
+    .url-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+    /* ── Status bar ── */
+    .status-bar {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0 1.75rem 0;
+      min-height: 2.5rem;
+      font-size: 0.83rem;
+    }
+
+    .status-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--muted);
+      flex-shrink: 0;
+      transition: background 0.3s;
+    }
+    .status-dot.loading { background: var(--accent); animation: pulse 1s infinite; }
+    .status-dot.success { background: var(--accent3); }
+    .status-dot.error   { background: var(--danger); }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    .status-text { color: var(--muted); }
+    .status-text.success { color: var(--accent3); }
+    .status-text.error   { color: var(--danger); }
+
+    /* ── Result section ── */
+    .result-section {
+      display: none;
+      padding: 0 1.75rem 1.75rem;
+    }
+
+    .result-section.visible { display: block; }
+
+    .result-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 0.75rem;
+    }
+
+    .result-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+
+    .result-count {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--accent);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .result-img-wrap {
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #000;
+    }
+
+    .result-img-wrap img {
+      width: 100%;
+      display: block;
+      transition: opacity 0.3s;
+    }
+
+    .img-overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to bottom, transparent 60%, rgba(5,8,16,0.8) 100%);
+      pointer-events: none;
+    }
+
+    /* ── Detection badges ── */
+    .detections-grid {
+      margin-top: 1rem;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 0.5rem;
+    }
+
+    .det-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.6rem 0.75rem;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      transition: border-color 0.2s;
+    }
+
+    .det-card:hover { border-color: var(--border2); }
+
+    .det-swatch {
+      width: 10px; height: 10px;
+      border-radius: 3px;
+      flex-shrink: 0;
+      box-shadow: 0 0 6px currentColor;
+    }
+
+    .det-info { flex: 1; min-width: 0; }
+
+    .det-name {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .det-count {
+      font-size: 0.7rem;
+      color: var(--muted);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .no-defects {
+      text-align: center;
+      padding: 1.5rem;
+      color: var(--accent3);
+      font-size: 0.9rem;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+    }
+
+    /* ── Divider ── */
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 0 1.75rem;
+    }
+
+    /* ── Legend footer ── */
+    .legend {
+      padding: 1.25rem 1.75rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem 1.25rem;
+      background: var(--surface2);
+    }
+
+    .legend-title {
+      width: 100%;
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #3d4f63;
+      margin-bottom: 0.1rem;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .legend-dot {
+      width: 8px; height: 8px;
+      border-radius: 2px;
+    }
+
+    /* ── Scan line animation on result ── */
+    @keyframes scanline {
+      0%   { top: -4px; }
+      100% { top: 100%; }
+    }
+
+    .scanning .scan-line {
+      display: block;
+    }
+
+    .scan-line {
+      display: none;
+      position: absolute;
+      left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      box-shadow: 0 0 8px var(--accent);
+      animation: scanline 1.5s linear infinite;
+      z-index: 2;
+    }
+
+    /* ── Spinner ── */
+    .spinner {
+      display: none;
+      width: 16px; height: 16px;
+      border: 2px solid rgba(0,212,255,0.2);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    .spinner.visible { display: inline-block; }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Responsive ── */
+    @media (max-width: 520px) {
+      h1 { font-size: 1.8rem; }
+      .wrapper { padding: 2rem 1rem 3rem; }
+      .panel { padding: 1.25rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+
+  <div class="wrapper">
+    <!-- Header -->
+    <header>
+      <div class="logo-row">
+        <div class="logo-icon">⚡</div>
+        <h1>PCB Defect AI</h1>
+      </div>
+      <p class="tagline">Real-time PCB defect detection</p>
+      <div class="pill-row">
+       
+        <span class="pill pill-purple">6 Defect Classes</span>
+        <span class="pill pill-green">DeepPCB Dataset</span>
+      </div>
+      <a class="performance-link" href="performance.html">📊 Model Performance</a>
+    </header>
+
+    <!-- Main card -->
+    <div class="card">
+
+      <!-- Tabs -->
+      <div class="tabs">
+        <button class="tab active" id="tab-file" onclick="switchTab('file')">
+          <span class="tab-icon">📁</span> Upload File
+        </button>
+        <button class="tab" id="tab-url" onclick="switchTab('url')">
+          <span class="tab-icon">🔗</span> Image URL
+        </button>
+      </div>
+
+      <!-- File panel -->
+      <div class="panel active" id="panel-file">
+        <div class="drop-zone" id="dropZone"
+             onclick="document.getElementById('fileInput').click()"
+             ondragover="event.preventDefault();this.classList.add('drag')"
+             ondragleave="this.classList.remove('drag')"
+             ondrop="handleDrop(event)">
+          <input type="file" id="fileInput" accept="image/*" onchange="handleFile(this.files[0])">
+          <span class="dz-icon">🔬</span>
+          <div class="dz-title">Drop your PCB image here</div>
+          <div class="dz-sub">or <b>click to browse</b> from your computer</div>
+          <div class="dz-formats">
+            <span class="fmt-tag">JPG</span>
+            <span class="fmt-tag">PNG</span>
+            <span class="fmt-tag">BMP</span>
+            <span class="fmt-tag">WEBP</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- URL panel -->
+      <div class="panel" id="panel-url">
+        <div class="url-wrap">
+          <span class="url-icon">🌐</span>
+          <input class="url-input" type="text" id="urlInput"
+                 placeholder="https://example.com/pcb-image.jpg"
+                 onkeydown="if(event.key==='Enter') detectUrl()" />
+        </div>
+        <button class="url-btn" id="urlBtn" onclick="detectUrl()">
+          Analyze Image
+        </button>
+      </div>
+
+      <!-- Status -->
+      <div class="status-bar">
+        <div class="status-dot" id="statusDot"></div>
+        <div class="spinner" id="spinner"></div>
+        <span class="status-text" id="statusText">Ready — upload an image or paste a URL</span>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- Result -->
+      <div class="result-section" id="resultSection">
+        <div style="height:1.25rem"></div>
+        <div class="result-header">
+          <span class="result-label">Detection Result</span>
+          <span class="result-count" id="resultCount"></span>
+        </div>
+        <div class="result-img-wrap" id="imgWrap">
+          <div class="scan-line" id="scanLine"></div>
+          <img id="resultImg" src="" alt="Result" />
+          <div class="img-overlay"></div>
+        </div>
+        <div class="detections-grid" id="detectionsGrid"></div>
+      </div>
+
+      <!-- Legend -->
+      <div class="divider"></div>
+      <div class="legend">
+        <div class="legend-title">Defect Classes</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#ff4757;box-shadow:0 0 5px #ff4757"></div>Open</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#5352ed;box-shadow:0 0 5px #5352ed"></div>Short</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#2ed573;box-shadow:0 0 5px #2ed573"></div>Mousebite</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#ffa502;box-shadow:0 0 5px #ffa502"></div>Spur</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#a55eea;box-shadow:0 0 5px #a55eea"></div>Copper</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#00d4ff;box-shadow:0 0 5px #00d4ff"></div>Pin-hole</div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    const API = "http://localhost:8000";
+    const MIN_CONFIDENCE = 0.1;
+
+    const CLASS_META = {
+      open:       { color: "#ff4757", label: "Open" },
+      short:      { color: "#5352ed", label: "Short" },
+      mousebite:  { color: "#2ed573", label: "Mousebite" },
+      spur:       { color: "#ffa502", label: "Spur" },
+      copper:     { color: "#a55eea", label: "Copper" },
+      "pin-hole": { color: "#00d4ff", label: "Pin-hole" },
+    };
+
+    function switchTab(tab) {
+      ["file","url"].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle("active", t === tab);
+        document.getElementById(`panel-${t}`).classList.toggle("active", t === tab);
+      });
+    }
+
+    function handleDrop(e) {
+      e.preventDefault();
+      document.getElementById("dropZone").classList.remove("drag");
+      const file = e.dataTransfer.files[0];
+      if (file) handleFile(file);
+    }
+
+    async function postToApi(paths, options) {
+      for (const path of paths) {
+        let res;
+        try {
+          res = await fetch(`${API}${path}`, options);
+        } catch (e) {
+          const reason = e instanceof Error ? ` (${e.message})` : "";
+          throw new Error(`Cannot reach the detection API at ${API}. Check that the backend is running.${reason}`);
+        }
+
+        if (res.status === 404 || res.status === 405) continue;
+        if (!res.ok) {
+          const body = await res.text();
+          let message = body || res.statusText;
+          try {
+            message = JSON.parse(body).detail || message;
+          } catch (e) {
+            if (!body) message = res.statusText;
+          }
+          throw new Error(message);
+        }
+        return res.json();
+      }
+
+      throw new Error("The backend does not expose a supported image detection endpoint.");
+    }
+
+    async function handleFile(file) {
+      if (!file) return;
+      setStatus("loading", "Analyzing PCB image…");
+      startScan();
+      const form = new FormData();
+      form.append("file", file);
+      form.append("conf", String(MIN_CONFIDENCE));
+      try {
+        const data = await postToApi(["/detect", "/api/predict"], { method: "POST", body: form });
+        showResult(data);
+      } catch (e) {
+        setStatus("error", e.message);
+        stopScan();
+      }
+    }
+
+    async function detectUrl() {
+      const url = document.getElementById("urlInput").value.trim();
+      if (!url) return;
+      setStatus("loading", "Fetching & analyzing image…");
+      startScan();
+      document.getElementById("urlBtn").disabled = true;
+      try {
+        const data = await postToApi(["/detect-url", "/api/predict-url"], {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url, conf: MIN_CONFIDENCE }),
+        });
+        showResult(data);
+      } catch (e) {
+        setStatus("error", e.message);
+        stopScan();
+      } finally {
+        document.getElementById("urlBtn").disabled = false;
+      }
+    }
+
+    function showResult(data) {
+      stopScan();
+      const image = data.image || data.annotated_image;
+      if (typeof image !== "string" || !image) {
+        throw new Error("The API response did not include a result image.");
+      }
+      document.getElementById("resultImg").src =
+        image.startsWith("data:") ? image : `data:image/jpeg;base64,${image}`;
+      document.getElementById("resultSection").classList.add("visible");
+
+      const detections = data.detections || [];
+
+      document.getElementById("resultCount").textContent =
+        `${detections.length} defect${detections.length !== 1 ? "s" : ""} found`;
+
+      const grid = document.getElementById("detectionsGrid");
+      grid.innerHTML = "";
+
+      if (detections.length === 0) {
+        grid.innerHTML = `<div class="no-defects">No defects detected</div>`;
+        setStatus("success", "Analysis complete — board looks clean.");
+        return;
+      }
+
+      const counts = {};
+      detections.forEach(d => {
+        const className = d.class || d.label || Object.keys(CLASS_META)[d.class_id] || "Unknown";
+        counts[className] = (counts[className] || 0) + 1;
+      });
+
+      Object.entries(counts).forEach(([cls, n]) => {
+        const meta = CLASS_META[cls] || { color: "#8b949e", label: cls };
+        const card = document.createElement("div");
+        card.className = "det-card";
+        card.style.borderColor = meta.color + "33";
+        card.innerHTML = `
+          <div class="det-swatch" style="background:${meta.color};color:${meta.color}"></div>
+          <div class="det-info">
+            <div class="det-name">${meta.label}</div>
+            <div class="det-count">${n} instance${n > 1 ? "s" : ""}</div>
+          </div>`;
+        grid.appendChild(card);
+      });
+
+      setStatus("success", `Analysis complete — ${detections.length} defect${detections.length !== 1 ? "s" : ""} detected.`);
+    }
+
+    function setStatus(type, msg) {
+      const dot  = document.getElementById("statusDot");
+      const spin = document.getElementById("spinner");
+      const txt  = document.getElementById("statusText");
+
+      dot.className  = "status-dot " + (type === "loading" ? "loading" : type === "success" ? "success" : type === "error" ? "error" : "");
+      spin.className = "spinner" + (type === "loading" ? " visible" : "");
+      txt.className  = "status-text " + (type === "success" ? "success" : type === "error" ? "error" : "");
+      txt.textContent = msg;
+    }
+
+    function startScan() {
+      document.getElementById("imgWrap").classList.add("scanning");
+    }
+
+    function stopScan() {
+      document.getElementById("imgWrap").classList.remove("scanning");
+    }
+  </script>
+</body>
+</html>
